@@ -7,6 +7,6 @@
     <string name="btn_off">KAPAT</string>
     <string name="btn_apps">Yönetilen uygulamaları seç</string>
     <string name="btn_shizuku">Shizuku izni ver</string>
-    <string name="hint_on">WiFi + Bluetooth + Konum açılır, seçili uygulamalar \"Kısıtlamasız\" pil moduna alınır.</string>
-    <string name="hint_off">WiFi + Bluetooth + Konum kapanır, seçili uygulamalar durdurulup \"Kısıtlı\" pil moduna alınır.</string>
+    <string name="hint_on">WiFi + Bluetooth + Konum açılır, seçili uygulamalar \"Kısıtlamasız\" pil moduna alınır (bu kısım Shizuku ister).</string>
+    <string name="hint_off">WiFi + Bluetooth + Konum kapanır, seçili uygulamalar durdurulup \"Kısıtlı\" pil moduna alınır (tam uyutma Shizuku ister).</string>
 </resources>

@@ -10,25 +10,25 @@ Android Auto'ya bağlanmadan önce / sonra tek tuşla her şeyi açıp kapatan k
 Yönetilecek uygulamaları "Yönetilen uygulamaları seç" butonundan değiştirebilirsin.
 Ana ekranda uygulama ikonuna uzun basınca **Araba modu AÇ / KAPAT** kısayolları da çıkar.
 
-## Neden Shizuku gerekiyor?
+## Nasıl çalışıyor? (Shizuku her seferinde GEREKMEZ)
 
-Android 10'dan beri normal uygulamalar WiFi'yi, Android 13'ten beri Bluetooth'u açıp kapatamıyor.
-Konum ve başka uygulamaların pil ayarları da hiçbir zaman normal uygulamalara açık olmadı.
-[Shizuku](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api) root gerektirmeden
-uygulamaya ADB (shell) yetkisi veriyor. Uygulama şu komutları çalıştırıyor:
+| Özellik | Shizuku kapalıyken (günlük kullanım) | Shizuku açıkken |
+|---|---|---|
+| WiFi aç/kapat | ✓ doğrudan (uygulama bilerek `targetSdk 28` ile derleniyor) | ✓ |
+| Bluetooth aç/kapat | ✓ doğrudan | ✓ |
+| Konum aç/kapat | ✓ sessiz, **bir kez** Shizuku çalıştırıldıysa (uygulama kendine kalıcı `WRITE_SECURE_SETTINGS` verir). Verilmediyse Google'ın tek dokunuşluk "Konum açılsın mı?" penceresi çıkar. | ✓ |
+| Haritalar / VLC | Müzik durdurulur, arka plan süreçleri temizlenir | Durdurulur ve pil modu Kısıtlı / Kısıtlamasız arasında değiştirilir |
 
-- `cmd wifi set-wifi-enabled …` / `svc wifi …`
-- `cmd bluetooth_manager enable|disable` / `svc bluetooth …`
-- `cmd location set-location-enabled …`
-- `am force-stop`, `cmd appops set <paket> RUN_ANY_IN_BACKGROUND allow|ignore`, `cmd deviceidle whitelist +|-<paket>`
+**Öneri:** Haritalar ve VLC'nin pil ayarını kalıcı olarak **"Optimize edilmiş"** (varsayılan) bırakın.
+Android Auto bu uygulamaları zaten ön planda çalıştırdığı için "Kısıtlamasız"a gerek yok, araba dışında da pil yemezler.
 
-## Kurulum
+## Kurulum (bir kerelik, telefonun sahibi için değil kuran kişi için)
 
-1. APK'yı telefona kur (GitHub → Actions → son çalışma → `OtoYardimci-apk`, ya da `./gradlew assembleRelease`).
+1. APK'yı kur (GitHub → Actions → son çalışma → `OtoYardimci-apk`, ya da `./gradlew assembleRelease`).
+   "Eski Android sürümü için derlendi" uyarısı çıkarsa "Yine de yükle" de.
 2. Shizuku'yu Play Store'dan kur.
-3. Geliştirici seçeneklerini aç (Telefon hakkında → Yapım numarasına 7 kez dokun).
-4. Geliştirici seçenekleri → **Kablosuz hata ayıklama**'yı aç.
-5. Shizuku → "Kablosuz hata ayıklama ile başlat" → eşleştir ve başlat.
-6. Oto Yardımcı'yı aç → **Shizuku izni ver**.
-
-> Telefon her yeniden başladığında Shizuku'yu bir kez tekrar başlatman gerekir (Shizuku'nun kısıtı).
+3. Geliştirici seçeneklerini aç (Telefon hakkında → Yapım numarasına 7 kez dokun) → **Kablosuz hata ayıklama**'yı aç.
+4. Shizuku → "Kablosuz hata ayıklama ile başlat" → eşleştir ve başlat.
+5. Oto Yardımcı'yı aç → **Shizuku izni ver**. Logda "Kalıcı konum izni verildi" yazısını gör.
+6. Bitti. Bundan sonra Shizuku'yu bir daha başlatmak gerekmez.
+7. Uygulama ikonuna uzun bas → "Araba modu AÇ" ve "KAPAT" kısayollarını ana ekrana sürükle.

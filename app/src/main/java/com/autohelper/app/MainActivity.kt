@@ -5,17 +5,21 @@ import android.app.AlertDialog
 import android.bluetooth.BluetoothManager
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.location.LocationManager
 import android.net.Uri
 import android.net.wifi.WifiManager
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
+import com.google.android.gms.common.api.ResolvableApiException
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.LocationSettingsRequest
+import com.google.android.gms.location.Priority
 import rikka.shizuku.Shizuku
 import java.util.concurrent.Executors
 
@@ -25,6 +29,7 @@ class MainActivity : Activity() {
         const val ACTION_ENABLE = "com.autohelper.app.ENABLE"
         const val ACTION_DISABLE = "com.autohelper.app.DISABLE"
         private const val SHIZUKU_REQ = 42
+        private const val LOCATION_REQ = 43
         private const val PREFS = "prefs"
         private const val KEY_APPS = "apps"
     }
@@ -101,40 +106,77 @@ class MainActivity : Activity() {
 
     private fun tryPending() {
         val action = pendingAction ?: return
-        if (Shell.state() == Shell.State.READY) {
-            pendingAction = null
-            perform(action == ACTION_ENABLE)
-        }
+        pendingAction = null
+        // Shizuku bağlantısının gelmesine kısa bir süre tanı, sonra her durumda çalıştır.
+        main.postDelayed({ perform(action == ACTION_ENABLE) }, 300)
     }
 
     private fun onShizukuChanged() {
         refresh()
-        tryPending()
+        grantPermanentPermission()
+    }
+
+    /** Shizuku bir kez çalışınca kendimize kalıcı WRITE_SECURE_SETTINGS izni veririz (Konum için). */
+    private fun grantPermanentPermission() {
+        if (Shell.state() != Shell.State.READY || Location.hasPermission(this)) return
+        worker.execute {
+            val r = Shell.run("pm grant $packageName ${Location.PERMISSION}")
+            main.post {
+                logView.append(if (r.ok) "✓ Kalıcı konum izni verildi (artık Shizuku'suz da çalışır)\n"
+                               else "✗ Kalıcı izin verilemedi: ${r.output}\n")
+                refresh()
+            }
+        }
     }
 
     // ---------------------------------------------------------------- eylemler
 
     private fun perform(enable: Boolean) {
-        when (Shell.state()) {
-            Shell.State.READY -> Unit
-            else -> {
-                fixShizuku(); return
-            }
-        }
+        if (!btnOn.isEnabled) return // zaten çalışıyor
+        val shizuku = Shell.state() == Shell.State.READY
         val apps = selectedApps()
-        val steps = if (enable) CarMode.enableSteps(apps) else CarMode.disableSteps(apps)
+        val steps = if (enable) CarMode.enableSteps(this, apps, shizuku)
+                    else CarMode.disableSteps(this, apps, shizuku)
         setBusy(true)
         logView.text = if (enable) "▶ Araba modu açılıyor…\n" else "■ Araba modu kapatılıyor…\n"
         worker.execute {
-            val ok = CarMode.run(steps) { line -> main.post { logView.append(line + "\n") } }
+            val failed = CarMode.run(steps) { line -> main.post { logView.append(line + "\n") } }
             main.post {
-                logView.append(if (ok) "\nTamamlandı." else "\nBazı adımlar başarısız oldu (yukarıya bak).")
+                logView.append(if (failed.isEmpty()) "\nTamamlandı." else "\nBazı adımlar yapılamadı.")
                 Toast.makeText(this, if (enable) "Araba modu AÇIK" else "Araba modu KAPALI", Toast.LENGTH_SHORT).show()
                 setBusy(false)
+                // Konum sessizce değiştirilemediyse tek dokunuşluk yedek yol.
+                if (Location.isEnabled(this) != enable) {
+                    if (enable) askLocationOn() else {
+                        Toast.makeText(this, "Konumu buradan kapat", Toast.LENGTH_LONG).show()
+                        startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                    }
+                }
                 // Durum değişikliklerinin yansıması bir an sürebilir.
                 main.postDelayed({ refresh() }, 1500)
             }
         }
+    }
+
+    /** Google'ın "Konum açılsın mı?" tek dokunuş penceresi. */
+    private fun askLocationOn() {
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10_000).build()
+        LocationServices.getSettingsClient(this)
+            .checkLocationSettings(LocationSettingsRequest.Builder().addLocationRequest(request).build())
+            .addOnFailureListener { e ->
+                if (e is ResolvableApiException) {
+                    try { e.startResolutionForResult(this, LOCATION_REQ) } catch (_: Exception) { openLocationSettings() }
+                } else openLocationSettings()
+            }
+    }
+
+    private fun openLocationSettings() =
+        startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+
+    @Deprecated("Activity API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == LOCATION_REQ) main.postDelayed({ refresh() }, 500)
     }
 
     private fun setBusy(busy: Boolean) {
@@ -153,17 +195,18 @@ class MainActivity : Activity() {
     private fun showShizukuHelp() {
         val installed = isInstalled("moe.shizuku.privileged.api")
         AlertDialog.Builder(this)
-            .setTitle("Shizuku gerekli")
+            .setTitle("Shizuku (bir kerelik kurulum)")
             .setMessage(
-                "Android, normal uygulamaların WiFi / Bluetooth / Konum'u açıp kapatmasına ve " +
-                    "başka uygulamaların pil ayarlarını değiştirmesine izin vermiyor. Bunun için root " +
-                    "gerektirmeyen Shizuku kullanılıyor.\n\n" +
+                "WiFi ve Bluetooth Shizuku'suz da çalışır.\n\nShizuku'yu BİR KEZ çalıştırırsan uygulama " +
+                    "kendine kalıcı konum izni verir; sonra Konum da sessizce açılıp kapanır ve telefon " +
+                    "yeniden başlasa bile Shizuku gerekmez. Shizuku açıkken ayrıca Haritalar/VLC'nin pil " +
+                    "modu da değiştirilir.\n\n" +
                     "1) Shizuku'yu Play Store'dan kur.\n" +
                     "2) Ayarlar > Telefon hakkında > Yapım numarasına 7 kez dokun (Geliştirici seçenekleri).\n" +
                     "3) Geliştirici seçenekleri > Kablosuz hata ayıklama'yı aç.\n" +
                     "4) Shizuku'yu aç > \"Kablosuz hata ayıklama ile başlat\" > Eşleştir.\n" +
                     "5) Bu uygulamaya dön ve izni ver.\n\n" +
-                    "Not: Telefon yeniden başlatılınca Shizuku'yu tekrar başlatman gerekir."
+                    "Sonrasında Shizuku'yu bir daha başlatmak zorunda değilsin."
             )
             .setPositiveButton(if (installed) "Shizuku'yu aç" else "Play Store'da aç") { _, _ ->
                 if (installed) {
@@ -219,18 +262,20 @@ class MainActivity : Activity() {
     private fun refresh() {
         when (Shell.state()) {
             Shell.State.READY -> {
-                shizukuStatus.text = "Shizuku: hazır ✓"
+                shizukuStatus.text = "Tam mod ✓ (Shizuku açık)"
                 btnShizuku.visibility = View.GONE
             }
             Shell.State.NO_PERMISSION -> {
-                shizukuStatus.text = "Shizuku çalışıyor ama izin verilmedi"
+                shizukuStatus.text = "Temel mod: Shizuku açık ama izin verilmedi"
                 btnShizuku.text = "Shizuku izni ver"
                 btnShizuku.visibility = View.VISIBLE
             }
             Shell.State.NOT_RUNNING -> {
-                shizukuStatus.text = "Shizuku çalışmıyor ✗ (gerekli)"
-                btnShizuku.text = "Shizuku nasıl kurulur?"
-                btnShizuku.visibility = View.VISIBLE
+                shizukuStatus.text = if (Location.hasPermission(this))
+                    "Hazır ✓ (temel mod: WiFi, Bluetooth, Konum)" else "Temel mod (WiFi, Bluetooth)"
+                // Kurulum bir kez yapıldıysa butonu gösterip kafa karıştırma.
+                btnShizuku.text = "Kurulum (isteğe bağlı): Shizuku"
+                btnShizuku.visibility = if (Location.hasPermission(this)) View.GONE else View.VISIBLE
             }
         }
 
@@ -240,8 +285,7 @@ class MainActivity : Activity() {
         } catch (e: SecurityException) {
             null
         }
-        val loc = if (Build.VERSION.SDK_INT >= 28)
-            (getSystemService(LOCATION_SERVICE) as LocationManager).isLocationEnabled else null
+        val loc = Location.isEnabled(this)
 
         fun s(v: Boolean?) = when (v) { true -> "AÇIK"; false -> "kapalı"; null -> "?" }
         deviceStatus.text = "WiFi: ${s(wifi)}    Bluetooth: ${s(bt)}    Konum: ${s(loc)}"
