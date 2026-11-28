@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Oto Yardımcı</string>
+    <string name="shortcut_on">Araba modu AÇ</string>
+    <string name="shortcut_off">Araba modu KAPAT</string>
+    <string name="btn_on">ÖZELLİKLERİ AÇ</string>
+    <string name="btn_off">KAPAT</string>
+    <string name="btn_apps">Yönetilen uygulamaları seç</string>
+    <string name="btn_shizuku">Shizuku izni ver</string>
+    <string name="hint_on">WiFi + Bluetooth + Konum açılır, seçili uygulamalar \"Kısıtlamasız\" pil moduna alınır.</string>
+    <string name="hint_off">WiFi + Bluetooth + Konum kapanır, seçili uygulamalar durdurulup \"Kısıtlı\" pil moduna alınır.</string>
+</resources>

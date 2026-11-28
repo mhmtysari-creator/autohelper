@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="car_on"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_on">
+        <intent
+            android:action="com.autohelper.app.ENABLE"
+            android:targetClass="com.autohelper.app.MainActivity"
+            android:targetPackage="com.autohelper.app" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="car_off"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_off">
+        <intent
+            android:action="com.autohelper.app.DISABLE"
+            android:targetClass="com.autohelper.app.MainActivity"
+            android:targetPackage="com.autohelper.app" />
+    </shortcut>
+</shortcuts>
